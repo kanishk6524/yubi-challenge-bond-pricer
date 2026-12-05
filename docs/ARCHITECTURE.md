@@ -82,7 +82,7 @@ Validation happens once, at the boundary, into immutable types: `FixedRateBond` 
 * The engine is pure: plans and results are immutable, functions have no shared mutable state except `build_plan`'s `functools.lru_cache`, which is thread-safe in CPython.
 * Decimal contexts are thread-local (`localcontext()` in every entry point), so concurrent callers cannot change each other's precision.
 * Parallelism is process-based and only for planning (the measured bottleneck, pure Python, GIL-bound). Workers return packed NumPy arrays, not objects. `pool.map` preserves chunk order, so parallel output equals serial output byte for byte (`test_multiprocess_planning_is_identical_to_serial`).
-* Below 20,000 bonds planning stays serial because process start-up costs more than it saves (measured in `docs/PERFORMANCE.md`).
+* Below 5,000 bonds (two 2,500-bond chunks) planning stays serial: process start-up is a fixed cost that small batches cannot amortise. `workers = 0` (default) means one process per CPU.
 
 ## 8. Security considerations
 

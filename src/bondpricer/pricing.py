@@ -91,14 +91,14 @@ def dirty_price(plan: CashFlowPlan, y: Decimal) -> Decimal:
     with localcontext() as ctx:
         ctx.prec = PRECISION
         b = _base(y, plan.frequency)
-        return sum((cf.amount * df for cf, df in zip(plan.flows, _discount_factors(plan, b))), Decimal(0))
+        return sum((cf.amount * df for cf, df in zip(plan.flows, _discount_factors(plan, b), strict=True)), Decimal(0))
 
 
 def _price_and_derivative(plan: CashFlowPlan, y: Decimal) -> tuple[Decimal, Decimal]:
     b = _base(y, plan.frequency)
     p = Decimal(0)
     dp = Decimal(0)
-    for cf, df in zip(plan.flows, _discount_factors(plan, b)):
+    for cf, df in zip(plan.flows, _discount_factors(plan, b), strict=True):
         pv = cf.amount * df
         p += pv
         dp -= cf.periods * pv
@@ -111,7 +111,7 @@ def risk_measures(plan: CashFlowPlan, y: Decimal) -> Risk:
         f = Decimal(plan.frequency)
         b = _base(y, plan.frequency)
         p = s1 = s2 = Decimal(0)
-        for cf, df in zip(plan.flows, _discount_factors(plan, b)):
+        for cf, df in zip(plan.flows, _discount_factors(plan, b), strict=True):
             pv = cf.amount * df
             p += pv
             s1 += cf.periods * pv

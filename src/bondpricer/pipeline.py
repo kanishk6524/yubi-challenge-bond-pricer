@@ -128,7 +128,7 @@ def price_batch(
         return _price_batch_decimal(items, settlement, calendar, config, demand, default_model)
 
     t0 = time.perf_counter()
-    workers = config.workers if len(items) >= config.parallel_min_bonds else 1
+    workers = config.effective_workers if len(items) >= config.parallel_min_bonds else 1
     packed, kept, errors = plan_and_pack([b for b, _ in items], settlement, calendar, workers)
     rejections = [Rejection("pricing", 0, items[i][0].bond_id, code, fld, msg) for i, code, fld, msg in errors]
     t_plan = time.perf_counter()

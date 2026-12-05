@@ -1,0 +1,641 @@
+{
+  "environment": {
+    "python": "3.12.16",
+    "implementation": "CPython",
+    "numpy": "2.5.5",
+    "os": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.41",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "logical_cpus": 4,
+    "memory_gb": 15.7,
+    "in_docker": true,
+    "timestamp_utc": "2026-12-05T18:23:21+00:00"
+  },
+  "dataset": {
+    "generator": "bondpricer.synthetic.random_universe",
+    "seed": 2026,
+    "max_years_to_maturity": 30,
+    "settlement": "2026-12-07",
+    "mix": "all 7 day counts, f in {1,2,4,12}, 10% zero-coupon, 30% long stubs, 25% of bonds with a 7-day ex-coupon period, 50% yield quotes / 50% clean-price quotes (60-140)"
+  },
+  "cases": [
+    {
+      "label": "single_bond_latency",
+      "spec": {
+        "kind": "case_latency",
+        "iterations": 2000
+      },
+      "runs": [
+        {
+          "decimal_price_from_yield": {
+            "n": 2000,
+            "p50_us": 325.291,
+            "p95_us": 2193.528,
+            "p99_us": 2761.98,
+            "mean_us": 592.775164,
+            "max_us": 3902.148
+          },
+          "decimal_price_from_clean_price": {
+            "n": 2000,
+            "p50_us": 1162.071,
+            "p95_us": 7216.752,
+            "p99_us": 10381.914,
+            "mean_us": 2043.6625334999999,
+            "max_us": 11851.695
+          },
+          "vectorized_single_bond": {
+            "n": 2000,
+            "p50_us": 142.315,
+            "p95_us": 782.655,
+            "p99_us": 989.924,
+            "mean_us": 234.592622,
+            "max_us": 1177.468
+          },
+          "max_rss_mb": 40.62890625
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_n100",
+      "spec": {
+        "kind": "case_batch",
+        "n": 100,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 0.022542399000030855,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 4436.085085702863,
+          "timings": {
+            "plan_s": 0.02092683199998646,
+            "price_s": 0.0011307889999443432,
+            "assemble_and_parity_s": 0.00044282599992584437,
+            "total_s": 0.02250044699985665,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 41.82421875
+        },
+        {
+          "wall_s": 0.022743043999980728,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 4396.948798941986,
+          "timings": {
+            "plan_s": 0.021054385000070397,
+            "price_s": 0.0011704819999067695,
+            "assemble_and_parity_s": 0.00048499500007892493,
+            "total_s": 0.02270986200005609,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 41.39453125
+        },
+        {
+          "wall_s": 0.023673764000022857,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 4224.085363016352,
+          "timings": {
+            "plan_s": 0.021943036000038774,
+            "price_s": 0.0012296279999191029,
+            "assemble_and_parity_s": 0.0004572340001232078,
+            "total_s": 0.023629898000081084,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 41.5390625
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_parity200_n100",
+      "spec": {
+        "kind": "case_batch",
+        "n": 100,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 200
+      },
+      "runs": [
+        {
+          "wall_s": 0.13821379700016223,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 723.5167701809294,
+          "timings": {
+            "plan_s": 0.021590001000049597,
+            "price_s": 0.00132212299990897,
+            "assemble_and_parity_s": 0.11523283499991521,
+            "total_s": 0.13814495899987378,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 41.484375
+        }
+      ]
+    },
+    {
+      "label": "decimal_reference_n100",
+      "spec": {
+        "kind": "case_batch",
+        "n": 100,
+        "engine": "decimal",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 0.1778958079999029,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 562.1267927800445,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 0.17785995500003082,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 0.17785995500003082
+          },
+          "max_rss_mb": 41.125
+        },
+        {
+          "wall_s": 0.17765727999994851,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 562.8815210951614,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 0.1776237490000767,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 0.1776237490000767
+          },
+          "max_rss_mb": 41.14453125
+        },
+        {
+          "wall_s": 0.15596283099989705,
+          "priced": 100,
+          "rejected": 0,
+          "cash_flows": 6750,
+          "bonds_per_s": 641.1784100024832,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 0.15593466500013164,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 0.15593466500013164
+          },
+          "max_rss_mb": 41.05859375
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_n1000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 1000,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 0.24511828899994725,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 4079.6629418387265,
+          "timings": {
+            "plan_s": 0.23015336299999944,
+            "price_s": 0.00992338900005052,
+            "assemble_and_parity_s": 0.004784714000152235,
+            "total_s": 0.2448614660002022,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 54.9375
+        },
+        {
+          "wall_s": 0.24351641699990978,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 4106.499316636917,
+          "timings": {
+            "plan_s": 0.22639863699987473,
+            "price_s": 0.012491124000007403,
+            "assemble_and_parity_s": 0.004380778000040664,
+            "total_s": 0.2432705389999228,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 54.84765625
+        },
+        {
+          "wall_s": 0.23228424800004177,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 4305.070225854575,
+          "timings": {
+            "plan_s": 0.21784519199991337,
+            "price_s": 0.009975558999940404,
+            "assemble_and_parity_s": 0.004207706000215694,
+            "total_s": 0.23202845700006947,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 54.91796875
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_parity200_n1000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 1000,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 200
+      },
+      "runs": [
+        {
+          "wall_s": 0.5681313279999358,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 1760.15641228662,
+          "timings": {
+            "plan_s": 0.23670262199993886,
+            "price_s": 0.008971085999974093,
+            "assemble_and_parity_s": 0.32208183700004156,
+            "total_s": 0.5677555449999545,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 54.71875
+        }
+      ]
+    },
+    {
+      "label": "decimal_reference_n1000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 1000,
+        "engine": "decimal",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 1.5890573950000544,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 629.3038899327898,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 1.5889250570000968,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 1.5889250570000968
+          },
+          "max_rss_mb": 51.77734375
+        },
+        {
+          "wall_s": 1.6349877330001164,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 611.6253839807426,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 1.6348640599999271,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 1.6348640599999271
+          },
+          "max_rss_mb": 51.390625
+        },
+        {
+          "wall_s": 1.5651847120000184,
+          "priced": 997,
+          "rejected": 3,
+          "cash_flows": 65724,
+          "bonds_per_s": 638.9022281735578,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 1.5650556559999131,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 1.5650556559999131
+          },
+          "max_rss_mb": 51.30078125
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_n10000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 10000,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 2.717411641000126,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 3679.9724594980994,
+          "timings": {
+            "plan_s": 2.5651860420000503,
+            "price_s": 0.10237386199992216,
+            "assemble_and_parity_s": 0.047071941000012885,
+            "total_s": 2.7146318449999853,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 191.453125
+        },
+        {
+          "wall_s": 2.7409911550000743,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 3648.3153116923245,
+          "timings": {
+            "plan_s": 2.596451972000068,
+            "price_s": 0.09936364300006062,
+            "assemble_and_parity_s": 0.04266736999989007,
+            "total_s": 2.7384829850000187,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 191.0546875
+        },
+        {
+          "wall_s": 2.7034739559999252,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 3698.9444554502215,
+          "timings": {
+            "plan_s": 2.555048233999969,
+            "price_s": 0.1025962010000967,
+            "assemble_and_parity_s": 0.043421277999868835,
+            "total_s": 2.7010657129999345,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 191.3984375
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_parity200_n10000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 10000,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 200
+      },
+      "runs": [
+        {
+          "wall_s": 2.891591126999856,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 3458.3035985365636,
+          "timings": {
+            "plan_s": 2.517347621999761,
+            "price_s": 0.10076396200020099,
+            "assemble_and_parity_s": 0.2707974899999499,
+            "total_s": 2.888909073999912,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 191.1875
+        }
+      ]
+    },
+    {
+      "label": "vectorized_4proc_n10000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 10000,
+        "engine": "vectorized",
+        "workers": 4,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 0.8899130980003065,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 11237.052272261933,
+          "timings": {
+            "plan_s": 0.7810778189996199,
+            "price_s": 0.06529348100002608,
+            "assemble_and_parity_s": 0.041645567000159645,
+            "total_s": 0.8880168669998056,
+            "plan_workers": 4
+          },
+          "max_rss_mb": 99.49609375
+        },
+        {
+          "wall_s": 0.9057429509998656,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 11040.660033799682,
+          "timings": {
+            "plan_s": 0.7905689469998833,
+            "price_s": 0.07103891099995963,
+            "assemble_and_parity_s": 0.04216831500025364,
+            "total_s": 0.9037761730000966,
+            "plan_workers": 4
+          },
+          "max_rss_mb": 99.46484375
+        },
+        {
+          "wall_s": 0.9062274709999656,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 11034.757078115965,
+          "timings": {
+            "plan_s": 0.7720896050000192,
+            "price_s": 0.08205035400033012,
+            "assemble_and_parity_s": 0.04987938599970221,
+            "total_s": 0.9040193450000515,
+            "plan_workers": 4
+          },
+          "max_rss_mb": 99.22265625
+        }
+      ]
+    },
+    {
+      "label": "decimal_reference_n10000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 10000,
+        "engine": "decimal",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 15.784164154999871,
+          "priced": 9970,
+          "rejected": 30,
+          "cash_flows": 644550,
+          "bonds_per_s": 633.5463760893763,
+          "timings": {
+            "plan_s": 0.0,
+            "price_s": 15.782936821000021,
+            "assemble_and_parity_s": 0.0,
+            "total_s": 15.782936821000021
+          },
+          "max_rss_mb": 167.18359375
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_n100000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 100000,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 29.456990593999762,
+          "priced": 99679,
+          "rejected": 321,
+          "cash_flows": 6494251,
+          "bonds_per_s": 3394.779914156251,
+          "timings": {
+            "plan_s": 27.940241249000337,
+            "price_s": 1.0021007469999859,
+            "assemble_and_parity_s": 0.48739540599990505,
+            "total_s": 29.429737402000228,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 1520.17578125
+        }
+      ]
+    },
+    {
+      "label": "vectorized_serial_parity200_n100000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 100000,
+        "engine": "vectorized",
+        "workers": 1,
+        "parity": 200
+      },
+      "runs": [
+        {
+          "wall_s": 29.331459167000048,
+          "priced": 99679,
+          "rejected": 321,
+          "cash_flows": 6494251,
+          "bonds_per_s": 3409.308736760939,
+          "timings": {
+            "plan_s": 27.565990938999676,
+            "price_s": 1.0451015690000531,
+            "assemble_and_parity_s": 0.6942850410000574,
+            "total_s": 29.305377548999786,
+            "plan_workers": 1
+          },
+          "max_rss_mb": 1520.0078125
+        }
+      ]
+    },
+    {
+      "label": "vectorized_4proc_n100000",
+      "spec": {
+        "kind": "case_batch",
+        "n": 100000,
+        "engine": "vectorized",
+        "workers": 4,
+        "parity": 0
+      },
+      "runs": [
+        {
+          "wall_s": 9.601800491999711,
+          "priced": 99679,
+          "rejected": 321,
+          "cash_flows": 6494251,
+          "bonds_per_s": 10414.713374155266,
+          "timings": {
+            "plan_s": 8.02194161899979,
+            "price_s": 1.0253132540001388,
+            "assemble_and_parity_s": 0.5343058580001525,
+            "total_s": 9.581560731000081,
+            "plan_workers": 4
+          },
+          "max_rss_mb": 506.49609375
+        }
+      ]
+    },
+    {
+      "label": "decimal_reference_n100000",
+      "runs": [],
+      "note": "NOT MEASURED (would take ~10x the 10k run)"
+    },
+    {
+      "label": "plan_only_n10000_baseline",
+      "spec": {
+        "kind": "case_plan_only",
+        "bonds_csv": "/app/benchmarks/results/_plan_input/bonds.csv"
+      },
+      "runs": [
+        {
+          "wall_s": 11.881365381999785,
+          "bonds": 10000,
+          "cash_flows": 644601,
+          "max_rss_mb": 230.26953125
+        },
+        {
+          "wall_s": 11.767478063999988,
+          "bonds": 10000,
+          "cash_flows": 644601,
+          "max_rss_mb": 230.109375
+        },
+        {
+          "wall_s": 11.365385402999891,
+          "bonds": 10000,
+          "cash_flows": 644601,
+          "max_rss_mb": 230.1953125
+        }
+      ]
+    },
+    {
+      "label": "plan_only_n10000_current",
+      "spec": {
+        "kind": "case_plan_only",
+        "bonds_csv": "/app/benchmarks/results/_plan_input/bonds.csv"
+      },
+      "runs": [
+        {
+          "wall_s": 1.8905921180003133,
+          "bonds": 10000,
+          "cash_flows": 644601,
+          "max_rss_mb": 133.94921875
+        },
+        {
+          "wall_s": 1.8335956920000172,
+          "bonds": 10000,
+          "cash_flows": 644601,
+          "max_rss_mb": 133.94921875
+        },
+        {
+          "wall_s": 1.856426115999966,
+          "bonds": 10000,
+          "cash_flows": 644601,
+          "max_rss_mb": 133.8984375
+        }
+      ]
+    }
+  ]
+}

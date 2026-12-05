@@ -107,10 +107,10 @@ def fit_elasticity(prices: Sequence[float], quantities: Sequence[float]) -> Elas
     sxx = sum((xi - mx) ** 2 for xi in x)
     if sxx == 0:
         raise ValidationError("all observed prices are equal; elasticity is not identifiable")
-    sxy = sum((xi - mx) * (yi - my) for xi, yi in zip(x, yv))
+    sxy = sum((xi - mx) * (yi - my) for xi, yi in zip(x, yv, strict=True))
     slope = sxy / sxx
     intercept = my - slope * mx
-    resid = [yi - (intercept + slope * xi) for xi, yi in zip(x, yv)]
+    resid = [yi - (intercept + slope * xi) for xi, yi in zip(x, yv, strict=True)]
     sse = sum(r * r for r in resid)
     syy = sum((yi - my) ** 2 for yi in yv)
     r2 = 1.0 - sse / syy if syy > 0 else 1.0

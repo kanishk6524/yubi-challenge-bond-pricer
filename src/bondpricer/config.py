@@ -7,6 +7,7 @@ in code, so it can be changed without touching the engine.
 
 from __future__ import annotations
 
+import os
 import tomllib
 from dataclasses import dataclass, field, fields, replace
 from decimal import Decimal
@@ -32,8 +33,8 @@ class EngineConfig:
     default_reference_quantity: float = 1.0  # normalised demand index
     weekend: tuple[int, ...] = field(default=(5, 6))
     write_cashflows_max_bonds: int = 1000
-    workers: int = 1  # processes for cash-flow planning; 1 = serial
-    parallel_min_bonds: int = 20000  # below this, process start-up costs more than it saves
+    workers: int = 0  # processes for cash-flow planning; 0 = one per CPU, 1 = serial
+    parallel_min_bonds: int = 5000  # below this (two 2,500-bond chunks) planning stays serial
 
     def __post_init__(self) -> None:
         if self.settlement_days < 0:
@@ -46,14 +47,18 @@ class EngineConfig:
             raise ValidationError("yield_min must be > -1 (-100%)", field="yield_min")
         if self.engine not in {"vectorized", "decimal"}:
             raise ValidationError("engine must be 'vectorized' or 'decimal'", field="engine")
-        if self.workers < 1:
-            raise ValidationError("workers must be >= 1", field="workers")
+        if self.workers < 0:
+            raise ValidationError("workers must be >= 0 (0 = one per CPU)", field="workers")
         if self.parity_check_sample < 0:
             raise ValidationError("parity_check_sample must be >= 0", field="parity_check_sample")
         if self.default_elasticity >= 0:
             raise ValidationError("default_elasticity must be negative", field="default_elasticity")
         if not set(self.weekend) <= set(range(7)) or len(set(self.weekend)) >= 7:
             raise ValidationError("weekend must be 0..6 and leave at least one business day", field="weekend")
+
+    @property
+    def effective_workers(self) -> int:
+        return self.workers or (os.cpu_count() or 1)
 
     @property
     def yield_bounds(self) -> tuple[Decimal, Decimal]:

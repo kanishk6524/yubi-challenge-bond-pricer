@@ -15,7 +15,6 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 
-import numpy as np
 
 from .bond import FixedRateBond
 from .calendars import BusinessCalendar

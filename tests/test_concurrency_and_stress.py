@@ -82,9 +82,9 @@ def test_extreme_but_supported_inputs():
 
 def test_multiprocess_planning_is_identical_to_serial():
     items = random_universe(6000, 23, SETTLE, AS_OF)
-    serial = price_batch(items, SETTLE, WEEKENDS_ONLY, EngineConfig())
+    serial = price_batch(items, SETTLE, WEEKENDS_ONLY, EngineConfig(workers=1))
     parallel = price_batch(items, SETTLE, WEEKENDS_ONLY, EngineConfig(workers=3, parallel_min_bonds=1))
-    assert parallel.timings["plan_workers"] == 3
+    assert serial.timings["plan_workers"] == 1 and parallel.timings["plan_workers"] == 3
     assert parallel.rows == serial.rows
     assert [(r.bond_id, r.code) for r in parallel.rejections] == [(r.bond_id, r.code) for r in serial.rejections]
 
