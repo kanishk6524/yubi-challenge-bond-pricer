@@ -1,7 +1,7 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine\
-**Candidate Name:** [CANDIDATE FULL NAME]\
-**Institution & Roll Identifier:** [College Name | Roll Number]\
-**GitHub Repository Link:** [REPOSITORY URL]\
+**Candidate Name:** Kanishk Kumar\
+**Institution & Roll Identifier:** Vellore Institute of Technology (VIT), Vellore | 23BAI0150\
+**GitHub Repository Link:** https://github.com/kanishk6524/yubi-challenge-bond-pricer\
 **Target Commit Hash:** [FROZEN COMMIT SHA]
 
 ## 1. Problem Definition
@@ -68,6 +68,6 @@ Limitations: bullets, front stubs, no curve/spreads.
 
 ## 8. AI Assistance Audit Log
 
-Tools: Claude Code (Claude Opus 5.5) for analysis, code, tests and documentation. [CANDIDATE: list any other AI tools used.] Full log: `docs/AI_AUDIT_LOG.md`.
+Tools: Claude Code (Claude Opus 5.5) for analysis, code, tests and documentation. Full log: `docs/AI_AUDIT_LOG.md`.
 
 **Flawed logic:** the AI computed `b^(−t)` as `b^(−w)·b^(−n)`, recovering `n = int(t − w)`. Plans used 28-digit precision, so `1.26111…1 − 0.26111…1 = 0.99999…9` and `int()` returned 0: the second coupon was discounted 0.26 instead of 1.26 periods. The parity gate stopped the first run (5.41 per 100 gap). **Fix:** store `n` as an integer. Hypothesis also disproved two AI-written test assumptions (log entries 2–3).

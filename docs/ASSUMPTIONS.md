@@ -34,5 +34,5 @@ Each gap below was closed with a documented, configurable choice. Nothing Yubi-s
   translate to: exact numerical parity between independent implementations (vectorised vs Decimal
   engine, engine vs QuantLib/Excel), and hard boundary enforcement on inputs (rejections).
 * The repository tree is named `yubi-challenge-/` with a trailing dash; the repository is named
-  `yubi-challenge`.
+  `yubi-challenge-bond-pricer`.
 * "Dockerfile: production container definition or pinned lockfile": both are provided.

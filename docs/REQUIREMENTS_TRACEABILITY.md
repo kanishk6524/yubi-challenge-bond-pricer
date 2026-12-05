@@ -15,7 +15,7 @@ evidence in this repository at the frozen commit. "Candidate" = requires the can
 | R8 | Price elasticity of demand | 1 | `elasticity.py`: iso-elastic model, arc elasticity, OLS calibration, demand response per bp; yield elasticity of price | `test_elasticity.py` | Done (model, not market data: documented) |
 | R9 | Any tech stack; AI assistants permitted | 1 | Python 3.12, NumPy; Claude Code | `docs/AI_AUDIT_LOG.md` | Done |
 | R10 | Hard cutoff Sunday 5:00 PM IST; commits after are disqualified | 1 | Frozen commit recorded in SUBMISSION.md | `git log` timestamp | Candidate: confirm date with coordinator, push before cutoff |
-| R11 | Submit repo link to campus coordinator with name & roll number, problem id & title, URL, frozen SHA | 1 | SUBMISSION.md header | n/a | Candidate: name/roll/URL placeholders, send to coordinator |
+| R11 | Submit repo link to campus coordinator with name & roll number, problem id & title, URL, frozen SHA | 1 | SUBMISSION.md header | n/a | Header filled; candidate sends details + SHA to coordinator |
 | R12 | Public or reviewer-accessible GitHub repository | 1 | Repository prepared (git initialised, clean history, .gitignore) | n/a | Candidate: confirm repo name/visibility, then push |
 | R13 | README.md with architecture, execution flow, run commands | 2 | `README.md` | Read-through | Done |
 | R14 | SUBMISSION.md following the template | 2-3 | `SUBMISSION.md`, 8 sections + header | Word count script in README "Verification" | Done (placeholders for candidate details) |
@@ -35,7 +35,7 @@ evidence in this repository at the frozen commit. "Candidate" = requires the can
 | R28 | §5 Invariants, concurrency, edge conditions, adversarial scenarios | 3 | SUBMISSION §5, `docs/INVARIANTS.md` | | Done |
 | R29 | §6 Benchmarks with environment parameters and baseline assumptions | 3 | SUBMISSION §6, `docs/PERFORMANCE.md`, raw JSON | | Done (measured only) |
 | R30 | §7 Trade-offs, bottlenecks at 10x, remediation | 3 | SUBMISSION §7, `docs/PERFORMANCE.md` §7 | | Done |
-| R31 | §8 AI audit log: tools used, at least one flawed-logic instance with diagnosis and fix | 3 | `docs/AI_AUDIT_LOG.md` (4 real entries), SUBMISSION §8 | | Done; candidate to add any other AI tools used |
+| R31 | §8 AI audit log: tools used, at least one flawed-logic instance with diagnosis and fix | 3 | `docs/AI_AUDIT_LOG.md` (4 real entries), SUBMISSION §8 | | Done |
 | R32 | Correctness & invariants (35%) | 4 | See R20, R21, `docs/VALIDATION.md` | | Evidence provided |
 | R33 | Engineering rigor & maintainability (25%) | 4 | Modular package, typed, docs, reproducible container | | Evidence provided |
 | R34 | Performance & quantitative depth (20%) | 4 | Benchmarks, profiling, parity tolerances derived | | Evidence provided |

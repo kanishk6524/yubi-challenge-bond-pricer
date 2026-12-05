@@ -12,7 +12,7 @@ All figures are copied from `benchmarks/results/benchmark_docker.md` / `.json`, 
 | RAM | 15.7 GB |
 | OS | Linux 6.18 x86_64, inside Docker (glibc 2.41, Debian-based `python:3.12.16-slim`) |
 | Python / NumPy | CPython 3.12.16 / NumPy 2.5.5 |
-| Code | commit `0f8e997`. Later commits changed documentation, configuration defaults (benchmark cases set `workers` explicitly) and lint fixes (`zip(strict=True)`, unused imports); no algorithmic change. A post-change `--quick` sanity run is reported in §6. |
+| Code | commit `52f8eae`. Later commits changed documentation, configuration defaults (benchmark cases set `workers` explicitly) and lint fixes (`zip(strict=True)`, unused imports); no algorithmic change. A post-change `--quick` sanity run is reported in §6. |
 | Run | 2026-12-05 18:23 UTC |
 
 ## 2. Methodology
@@ -26,7 +26,7 @@ All figures are copied from `benchmarks/results/benchmark_docker.md` / `.json`, 
 * **Repeats:** 3 runs for sizes up to 10k, 1 run at 100k (runs are long and the spread at 10k was
   under 2%). The median is reported; min and max are in the table.
 * **Baseline:** (a) the Decimal-34 reference engine on the same data, (b) schedule generation at the
-  pre-optimisation commit `ed2cd11` on identical CSV input.
+  pre-optimisation commit `cca269c` on identical CSV input.
 * **Latency:** 2,000 single-bond calls with the plan cache cleared before each call (the worst case for
   a request path), timed with `perf_counter_ns`.
 
@@ -60,7 +60,7 @@ share planning. That is why optimisation effort went into planning.
 
 | Revision | Median | Range |
 |---|---|---|
-| `ed2cd11` (before) | 11.767 s | 11.365-11.881 s |
+| `cca269c` (before) | 11.767 s | 11.365-11.881 s |
 | current | 1.856 s | 1.834-1.891 s |
 | **Speed-up** | **6.3x** | |
 
@@ -99,7 +99,7 @@ worker RSS NOT MEASURED).
 
 ## 4. End-to-end `make run`
 
-Sample data (31 term sheets, 31 quotes), measured with `make run` at commit `be4a3f1`: **13.6 s** from an
+Sample data (31 term sheets, 31 quotes), measured with `make run` at commit `2bf1905`: **13.6 s** from an
 empty Docker cache (base-image pull, NumPy install, build and run) and **1.4 s** with a warm cache.
 Network speed for the pull will differ on other machines; the 3-minute limit leaves ample margin.
 
@@ -111,10 +111,10 @@ Network speed for the pull will differ on other machines; the 3-minute limit lea
 * Decimal reference at 100k: NOT MEASURED (it would take roughly 10x the 10k run, ~160 s, by
   extrapolation).
 
-## 6. Post-change sanity run (commit `be4a3f1`)
+## 6. Post-change sanity run (commit `2bf1905`)
 
 `run_benchmarks.py --quick` re-run in Docker after the final code changes
-(`benchmarks/results/sanity_quick_be4a3f1.md`): 10k serial 2.85 s (main run 2.72 s), 10k on 4
+(`benchmarks/results/sanity_quick_2bf1905.md`): 10k serial 2.85 s (main run 2.72 s), 10k on 4
 processes 1.12 s (0.91 s), Decimal reference 16.42 s (15.78 s), single-bond p50 316 µs (325 µs).
 Differences of 5-20% with wider min-max spreads than the main run are consistent with a shared
 cloud VM; no change was made that could affect the algorithms. The main run's figures are the ones

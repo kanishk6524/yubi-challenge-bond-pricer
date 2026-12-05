@@ -7,7 +7,6 @@ Kept *during* development; entries are written when the event happens, not recon
 | Tool | Model | Used for |
 |---|---|---|
 | Claude Code (Anthropic) | Claude Opus 5.5 (`claude-opus-5-5`) | Requirement analysis, architecture, implementation of `src/`, tests, benchmarks, documentation |
-| _Candidate to complete_ | _e.g. ChatGPT, if used for the initial PDF analysis_ | _..._ |
 
 The candidate reviewed, ran and is responsible for every submitted line. All numbers in the
 documentation come from commands that were actually run (see `benchmarks/results/`).
