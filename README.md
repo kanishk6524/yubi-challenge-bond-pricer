@@ -102,8 +102,8 @@ which prices `sample_data/` as of `2026-12-04T17:00:00+05:30` and writes `output
 `results.json`, `rejections.csv`, `cashflows.csv` and `run_summary.json`.
 
 Measured on the benchmark machine (4 vCPU): `make run` from an empty Docker build cache took
-**MAKE_RUN_COLD_SECONDS s** (most of it pulling the base image and installing NumPy); with the cache
-warm, **MAKE_RUN_WARM_SECONDS s**. Both are well inside the 3-minute limit.
+**13.6 s** (most of it pulling the base image and installing NumPy); with the cache
+warm, **1.4 s**. Both are well inside the 3-minute limit.
 
 Without Docker: `make run-local`.
 

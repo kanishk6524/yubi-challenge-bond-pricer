@@ -99,4 +99,4 @@ Validation happens once, at the boundary, into immutable types: `FixedRateBond` 
 | Accrual on unadjusted dates, payment dates adjusted | Adjusted accrual (swap style) | Bond-market practice; keeps coupons equal |
 | CSR arrays + `np.add.reduceat` | Padded 2-D matrix | No wasted memory on 100-year monthly bonds next to 1-year bills |
 | CLI + files, no web UI | FastAPI service | Evaluation runs a batch; an API adds attack surface and dependencies without adding correctness (see SUBMISSION §3) |
-| Process pool for planning only | Threads / numba / Rust | Threads cannot beat the GIL on pure-Python date code; a compiled extension is the next step (PERFORMANCE §6) |
+| Process pool for planning only | Threads / numba / Rust | Threads cannot beat the GIL on pure-Python date code; a compiled extension is the next step (PERFORMANCE §7) |

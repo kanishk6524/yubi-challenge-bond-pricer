@@ -140,8 +140,9 @@ class ActualActualICMA(DayCount):
 
 
 class _Thirty360Base(DayCount):
+    @abstractmethod
     def _adjusted_days(self, d1: int, d2: int, start: date, end: date) -> tuple[int, int]:
-        raise NotImplementedError
+        """Apply the variant's day-of-month adjustments to (D1, D2)."""
 
     def day_count(self, start: date, end: date) -> int:
         _check_order(start, end)

@@ -34,7 +34,7 @@ evidence in this repository at the frozen commit. "Candidate" = requires the can
 | R27 | §4 Mathematical formulation; data structures, algorithms, runtime primitives | 3 | SUBMISSION §4, `docs/TECHNICAL_DEFENSE.md` §3 | | Done |
 | R28 | §5 Invariants, concurrency, edge conditions, adversarial scenarios | 3 | SUBMISSION §5, `docs/INVARIANTS.md` | | Done |
 | R29 | §6 Benchmarks with environment parameters and baseline assumptions | 3 | SUBMISSION §6, `docs/PERFORMANCE.md`, raw JSON | | Done (measured only) |
-| R30 | §7 Trade-offs, bottlenecks at 10x, remediation | 3 | SUBMISSION §7, `docs/PERFORMANCE.md` §6 | | Done |
+| R30 | §7 Trade-offs, bottlenecks at 10x, remediation | 3 | SUBMISSION §7, `docs/PERFORMANCE.md` §7 | | Done |
 | R31 | §8 AI audit log: tools used, at least one flawed-logic instance with diagnosis and fix | 3 | `docs/AI_AUDIT_LOG.md` (4 real entries), SUBMISSION §8 | | Done; candidate to add any other AI tools used |
 | R32 | Correctness & invariants (35%) | 4 | See R20, R21, `docs/VALIDATION.md` | | Evidence provided |
 | R33 | Engineering rigor & maintainability (25%) | 4 | Modular package, typed, docs, reproducible container | | Evidence provided |
