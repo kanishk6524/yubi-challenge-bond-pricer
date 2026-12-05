@@ -32,6 +32,8 @@ class EngineConfig:
     default_reference_quantity: float = 1.0  # normalised demand index
     weekend: tuple[int, ...] = field(default=(5, 6))
     write_cashflows_max_bonds: int = 1000
+    workers: int = 1  # processes for cash-flow planning; 1 = serial
+    parallel_min_bonds: int = 20000  # below this, process start-up costs more than it saves
 
     def __post_init__(self) -> None:
         if self.settlement_days < 0:
@@ -44,6 +46,8 @@ class EngineConfig:
             raise ValidationError("yield_min must be > -1 (-100%)", field="yield_min")
         if self.engine not in {"vectorized", "decimal"}:
             raise ValidationError("engine must be 'vectorized' or 'decimal'", field="engine")
+        if self.workers < 1:
+            raise ValidationError("workers must be >= 1", field="workers")
         if self.parity_check_sample < 0:
             raise ValidationError("parity_check_sample must be >= 0", field="parity_check_sample")
         if self.default_elasticity >= 0:

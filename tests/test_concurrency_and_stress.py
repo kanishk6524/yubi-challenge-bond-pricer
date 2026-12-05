@@ -78,3 +78,23 @@ def test_extreme_but_supported_inputs():
     tiny = make_bond(coupon="0.0001", issue=date(2026, 12, 1), maturity=date(2026, 12, 8))
     r = pricing.price_from_quote(tiny, date(2026, 12, 7), Decimal("99.999"))
     assert r.yield_to_maturity > 0
+
+
+def test_multiprocess_planning_is_identical_to_serial():
+    items = random_universe(6000, 23, SETTLE, AS_OF)
+    serial = price_batch(items, SETTLE, WEEKENDS_ONLY, EngineConfig())
+    parallel = price_batch(items, SETTLE, WEEKENDS_ONLY, EngineConfig(workers=3, parallel_min_bonds=1))
+    assert parallel.timings["plan_workers"] == 3
+    assert parallel.rows == serial.rows
+    assert [(r.bond_id, r.code) for r in parallel.rejections] == [(r.bond_id, r.code) for r in serial.rejections]
+
+
+def test_concat_and_subset_round_trip():
+    plans = [build_plan(b, SETTLE) for b, _ in random_universe(50, 24, SETTLE, AS_OF)]
+    whole = vectorized.pack(plans)
+    joined = vectorized.concat([vectorized.pack(plans[:17]), vectorized.pack(plans[17:])])
+    for f in ("amounts", "periods", "owner", "starts", "frequency", "accrued", "ex_coupon"):
+        assert np.array_equal(getattr(whole, f), getattr(joined, f)), f
+    idx = np.array([3, 7, 49])
+    sub = vectorized.subset(whole, idx)
+    assert np.array_equal(sub.amounts, vectorized.pack([plans[i] for i in idx]).amounts)

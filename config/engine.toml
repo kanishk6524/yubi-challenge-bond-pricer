@@ -29,3 +29,7 @@ default_reference_quantity = 1.0
 
 [output]
 write_cashflows_max_bonds = 1000
+
+[performance]
+workers = 1                  # processes for cash-flow planning (set to CPU count for big batches)
+parallel_min_bonds = 20000   # batches smaller than this are always planned serially

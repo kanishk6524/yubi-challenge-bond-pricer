@@ -36,10 +36,15 @@ class PackedPlans:
     starts: np.ndarray  # (N,) first cash-flow index of each bond
     frequency: np.ndarray  # (N,) coupons per year
     accrued: np.ndarray  # (N,) accrued interest per 100 face
+    ex_coupon: np.ndarray  # (N,) bool
 
     @property
     def size(self) -> int:
         return int(self.starts.shape[0])
+
+    @property
+    def counts(self) -> np.ndarray:
+        return np.diff(np.append(self.starts, self.amounts.shape[0]))
 
 
 def pack(plans: Sequence[CashFlowPlan]) -> PackedPlans:
@@ -48,7 +53,9 @@ def pack(plans: Sequence[CashFlowPlan]) -> PackedPlans:
         raise ValueError("every plan must contain at least one cash flow")
     total = int(counts.sum())
     amounts = np.fromiter((float(cf.amount) for p in plans for cf in p.flows), dtype=np.float64, count=total)
-    periods = np.fromiter((float(cf.periods) for p in plans for cf in p.flows), dtype=np.float64, count=total)
+    periods = np.fromiter(
+        (float(p.flows[0].fraction) + cf.whole_periods for p in plans for cf in p.flows), dtype=np.float64, count=total
+    )
     starts = np.zeros(len(plans), dtype=np.int64)
     if len(plans) > 1:
         np.cumsum(counts[:-1], out=starts[1:])
@@ -59,6 +66,43 @@ def pack(plans: Sequence[CashFlowPlan]) -> PackedPlans:
         starts=starts,
         frequency=np.fromiter((p.frequency for p in plans), dtype=np.float64, count=len(plans)),
         accrued=np.fromiter((float(p.accrued) for p in plans), dtype=np.float64, count=len(plans)),
+        ex_coupon=np.fromiter((p.ex_coupon for p in plans), dtype=bool, count=len(plans)),
+    )
+
+
+def concat(parts: Sequence[PackedPlans]) -> PackedPlans:
+    """Concatenate packed batches, re-basing owner indices and offsets."""
+    parts = [p for p in parts if p.size]
+    if not parts:
+        return pack([])
+    bond_base = np.cumsum([0] + [p.size for p in parts[:-1]])
+    flow_base = np.cumsum([0] + [p.amounts.shape[0] for p in parts[:-1]])
+    return PackedPlans(
+        amounts=np.concatenate([p.amounts for p in parts]),
+        periods=np.concatenate([p.periods for p in parts]),
+        owner=np.concatenate([p.owner + b for p, b in zip(parts, bond_base)]),
+        starts=np.concatenate([p.starts + f for p, f in zip(parts, flow_base)]),
+        frequency=np.concatenate([p.frequency for p in parts]),
+        accrued=np.concatenate([p.accrued for p in parts]),
+        ex_coupon=np.concatenate([p.ex_coupon for p in parts]),
+    )
+
+
+def subset(packed: PackedPlans, idx: np.ndarray) -> PackedPlans:
+    """Packed arrays for the bonds at positions ``idx`` (used by the yield solver)."""
+    counts = packed.counts[idx]
+    flow_idx = np.concatenate([np.arange(s, s + c) for s, c in zip(packed.starts[idx], counts)]) if len(idx) else np.array([], dtype=np.int64)
+    starts = np.zeros(len(idx), dtype=np.int64)
+    if len(idx) > 1:
+        np.cumsum(counts[:-1], out=starts[1:])
+    return PackedPlans(
+        amounts=packed.amounts[flow_idx],
+        periods=packed.periods[flow_idx],
+        owner=np.repeat(np.arange(len(idx), dtype=np.int64), counts),
+        starts=starts,
+        frequency=packed.frequency[idx],
+        accrued=packed.accrued[idx],
+        ex_coupon=packed.ex_coupon[idx],
     )
 
 

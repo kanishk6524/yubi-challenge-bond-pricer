@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from functools import lru_cache
+from typing import NamedTuple
 
 from .bond import FixedRateBond, StubType
 from .calendars import WEEKENDS_ONLY, BusinessCalendar
@@ -38,6 +39,17 @@ from .daycount import DayCount
 from .errors import SettlementError
 
 _HUNDRED = Decimal(100)
+
+
+_MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+def days_in_month(year: int, month: int) -> int:
+    # Profiling showed calendar.monthrange (which also computes a weekday) was the
+    # single largest cost of schedule generation; this is the same rule, cheaper.
+    if month == 2 and _cal.isleap(year):
+        return 29
+    return _MONTH_DAYS[month - 1]
 
 
 def shift_months(anchor: date, months_back: int, end_of_month: bool) -> date:
@@ -49,9 +61,8 @@ def shift_months(anchor: date, months_back: int, end_of_month: bool) -> date:
     total = anchor.year * 12 + (anchor.month - 1) - months_back
     year, month0 = divmod(total, 12)
     month = month0 + 1
-    last = _cal.monthrange(year, month)[1]
-    anchor_is_eom = anchor.day == _cal.monthrange(anchor.year, anchor.month)[1]
-    if end_of_month and anchor_is_eom:
+    last = days_in_month(year, month)
+    if end_of_month and anchor.day == days_in_month(anchor.year, anchor.month):
         return date(year, month, last)
     return date(year, month, min(anchor.day, last))
 
@@ -104,8 +115,10 @@ def accrual_year_fraction(day_count: DayCount, start: date, end: date, grid: Cou
     return total
 
 
-@dataclass(frozen=True)
-class CashFlow:
+class CashFlow(NamedTuple):
+    """One future payment. A NamedTuple (immutable, ~3x cheaper to build than a
+    frozen dataclass), since a 100k-bond batch creates millions of them."""
+
     accrual_start: date
     accrual_end: date  # unadjusted coupon date
     payment_date: date  # business-day adjusted
@@ -146,19 +159,23 @@ class CashFlowPlan:
         return tuple(cf.periods for cf in self.flows)
 
 
+def _first_coupon_index(bond: FixedRateBond, grid: CouponGrid) -> int:
+    """Grid index of the bond's first coupon date (see module docstring for stubs)."""
+    k_issue = grid.index_on_or_before(bond.issue_date)
+    first = k_issue - 1  # first grid date strictly after issue
+    if bond.stub is StubType.LONG_FRONT and grid(k_issue) != bond.issue_date and first >= 1:
+        first -= 1
+    return first
+
+
 def coupon_periods(bond: FixedRateBond, grid: CouponGrid | None = None) -> list[tuple[date, date, bool]]:
     """All coupon periods of the bond as ``(start, end, is_regular)``, in date order."""
     grid = grid or CouponGrid(bond.maturity_date, bond.months_per_period, bond.end_of_month)
-    k_issue = grid.index_on_or_before(bond.issue_date)
-    on_grid = grid(k_issue) == bond.issue_date
-    first = k_issue - 1  # index of the first grid date strictly after issue
-    if bond.stub is StubType.LONG_FRONT and not on_grid and first >= 1:
-        first -= 1
+    first = _first_coupon_index(bond, grid)
     periods = []
     for k in range(first, -1, -1):
         start = bond.issue_date if k == first else grid(k + 1)
-        end = grid(k)
-        periods.append((start, end, start == grid(k + 1)))
+        periods.append((start, grid(k), start == grid(k + 1)))
     return periods
 
 
@@ -198,37 +215,32 @@ def _build_plan(bond: FixedRateBond, settlement: date, calendar: BusinessCalenda
     accrued = Decimal(0)
     acc_start = acc_end = settlement
     ex_coupon = False
-    periods = coupon_periods(bond, grid)
-    last_index = len(periods) - 1
-    for i, (start, end, regular) in enumerate(periods):
-        if end <= settlement:
-            continue
-        coupon = regular_coupon if regular else _HUNDRED * rate * accrual_year_fraction(dc, start, end, grid, f)
-        principal = bond.redemption if i == last_index else Decimal(0)
+    first = _first_coupon_index(bond, grid)
+    # Only periods ending after settlement matter: grid(k) > settlement <=> k <= k_prev - 1.
+    top = min(first, k_prev - 1)
+    dates = [grid(k) for k in range(top + 2)]  # each grid date computed exactly once
+    adjust, bdc = calendar.adjust, bond.business_day_convention
+    zero = Decimal(0)
+    for k in range(top, -1, -1):
+        end = dates[k]
+        start = bond.issue_date if k == first else dates[k + 1]
+        if start == dates[k + 1]:
+            coupon = regular_coupon
+        else:
+            coupon = _HUNDRED * rate * accrual_year_fraction(dc, start, end, grid, f)
+        principal = bond.redemption if k == 0 else zero
         if start <= settlement:  # the period in which settlement falls
             acc_start, acc_end = start, end
             ex_date = end - timedelta(days=bond.ex_coupon_days)
             if bond.ex_coupon_days > 0 and settlement >= ex_date:
                 ex_coupon = True
                 accrued = -_HUNDRED * rate * accrual_year_fraction(dc, settlement, end, grid, f)
-                coupon = Decimal(0)  # paid to the seller
+                coupon = zero  # paid to the seller
             else:
                 accrued = _HUNDRED * rate * accrual_year_fraction(dc, start, settlement, grid, f)
-        if coupon == 0 and principal == 0:
+        if not coupon and not principal:
             continue
-        k_end = grid.index_on_or_before(end)  # end is on the grid, so grid(k_end) == end
-        n_full = (k_prev - 1) - k_end
-        flows.append(
-            CashFlow(
-                accrual_start=start,
-                accrual_end=end,
-                payment_date=calendar.adjust(end, bond.business_day_convention),
-                coupon=coupon,
-                principal=principal,
-                fraction=w,
-                whole_periods=n_full,
-            )
-        )
+        flows.append(CashFlow(start, end, adjust(end, bdc), coupon, principal, w, (k_prev - 1) - k))
     return CashFlowPlan(
         bond_id=bond.bond_id,
         settlement=settlement,

@@ -1,0 +1,8 @@
+.git
+.venv
+venv
+output
+**/__pycache__
+.pytest_cache
+.hypothesis
+benchmarks/results/_plan_input

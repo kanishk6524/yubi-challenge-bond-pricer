@@ -7,7 +7,7 @@ name = "bondpricer"
 version = "1.0.0"
 description = "Deterministic, high-precision fixed-rate bond pricing engine (Yubi Engineering Campus Challenge, Problem 1)"
 requires-python = ">=3.12,<3.14"
-dependencies = ["numpy==2.3.5"]
+dependencies = ["numpy==2.5.5"]
 
 [project.scripts]
 bondpricer = "bondpricer.cli:main"

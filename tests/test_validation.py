@@ -162,3 +162,17 @@ def test_config_validation(tmp_path):
 def test_settlement_date_type_mismatch_rejected():
     with pytest.raises(ValidationError):
         make_bond(issue=date(2020, 1, 15), maturity=date(2020, 1, 15))
+
+
+@pytest.mark.parametrize("bad_id", ["=HYPERLINK(1)", "+1", "-1", "@SUM(A1)", "x" * 65, "a\nb", "café"])
+def test_bond_id_pattern_blocks_injection_and_junk(bad_id):
+    with pytest.raises(ValidationError):
+        FixedRateBond.from_mapping({**GOOD, "bond_id": bad_id})
+
+
+def test_rejection_cells_are_neutralised(tmp_path):
+    from bondpricer.marketdata import Rejection
+    from bondpricer.pipeline import _write_rejections
+
+    _write_rejections(tmp_path / "r.csv", [Rejection("quotes", 1, "=cmd()", "X", None, "-msg")])
+    assert "'=cmd()" in (tmp_path / "r.csv").read_text() and "'-msg" in (tmp_path / "r.csv").read_text()

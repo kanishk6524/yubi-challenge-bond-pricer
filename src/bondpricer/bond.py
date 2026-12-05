@@ -6,6 +6,7 @@ invariants checked in ``__post_init__`` without re-checking them.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -17,6 +18,9 @@ from .daycount import DayCount, get_day_count
 from .errors import UnsupportedConventionError, ValidationError
 
 SUPPORTED_FREQUENCIES = frozenset({1, 2, 4, 12})
+#: Identifiers: letters/digits first, then a conservative set. Also prevents CSV/formula
+#: injection (=, +, -, @ as first character) when outputs are opened in a spreadsheet.
+BOND_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/\- ]{0,63}")
 #: Longest supported tenor. Century bonds exist (e.g. 100y issues); beyond that the
 #: engine has not been validated, so it refuses rather than extrapolates.
 MAX_TENOR_YEARS = 100
@@ -102,8 +106,12 @@ class FixedRateBond:
     redemption: Decimal = Decimal(100)  # redemption amount as % of face
 
     def __post_init__(self) -> None:
-        if not isinstance(self.bond_id, str) or not self.bond_id.strip():
-            raise ValidationError("bond_id must be a non-empty string", field="bond_id")
+        if not isinstance(self.bond_id, str) or not BOND_ID_PATTERN.fullmatch(self.bond_id):
+            raise ValidationError(
+                f"bond_id must be 1-64 chars, start with a letter or digit, and use only letters, digits, "
+                f"'.', '_', ':', '/', '-', ' ' (got {self.bond_id!r})",
+                field="bond_id",
+            )
         for name in ("face_value", "coupon_rate", "redemption"):
             value = getattr(self, name)
             if not isinstance(value, Decimal) or not value.is_finite():

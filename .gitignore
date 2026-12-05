@@ -12,3 +12,4 @@ dist/
 htmlcov/
 .ruff_cache/
 .mypy_cache/
+benchmarks/results/_plan_input/

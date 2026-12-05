@@ -27,6 +27,7 @@ from .config import EngineConfig
 from .elasticity import DemandModel
 from .errors import BondPricerError, YieldOutOfRangeError
 from .marketdata import Quote, QuoteType, Rejection, load_bonds, load_demand, load_holidays, load_quotes
+from .parallel import plan_and_pack
 from .schedule import CashFlowPlan, build_plan
 
 log = logging.getLogger("bondpricer.pipeline")
@@ -73,22 +74,42 @@ def _demand_fields(model: DemandModel, clean: float, mod_dur: float, convexity: 
     }
 
 
-def _plan_all(
-    items: Sequence[tuple[FixedRateBond, Quote]], settlement: date, calendar: BusinessCalendar
-) -> tuple[list[tuple[FixedRateBond, Quote, CashFlowPlan]], list[Rejection]]:
-    ok, rejections = [], []
-    for bond, quote in items:
-        try:
-            ok.append((bond, quote, build_plan(bond, settlement, calendar)))
-        except BondPricerError as exc:
-            rejections.append(Rejection("pricing", 0, bond.bond_id, exc.code, exc.field, exc.message))
-    return ok, rejections
-
-
 def _target_dirty(quote: Quote, accrued: Decimal) -> Decimal:
     if quote.quote_type is QuoteType.CLEAN_PRICE:
         return quote.value + accrued
     return quote.value
+
+
+def _row(bond: FixedRateBond, quote: Quote, settlement: date, ytm: float, m: dict[str, float], accrued: float,
+         ex_coupon: bool, n_flows: int, model: DemandModel) -> dict[str, Any]:
+    dirty = m["dirty_price"]
+    clean = dirty - accrued
+    face = float(bond.face_value)
+    row = {
+        "bond_id": bond.bond_id,
+        "settlement_date": settlement.isoformat(),
+        "quote_type": quote.quote_type.value,
+        "quote_value": quote.value,
+        "yield_to_maturity": ytm,
+        "clean_price": clean,
+        "dirty_price": dirty,
+        "accrued_interest": accrued,
+        "macaulay_duration": m["macaulay_duration"],
+        "modified_duration": m["modified_duration"],
+        "convexity": m["convexity"],
+        "dv01": m["dv01"],
+        "yield_elasticity_of_price": m["yield_elasticity"],
+        "face_value": bond.face_value,
+        "dirty_value": dirty * face / 100.0,
+        "dv01_value": m["dv01"] * face / 100.0,
+        "ex_coupon": ex_coupon,
+        "cash_flow_count": n_flows,
+    }
+    row.update(_demand_fields(model, clean, m["modified_duration"], m["convexity"]))
+    return row
+
+
+_METRICS = ("dirty_price", "macaulay_duration", "modified_duration", "convexity", "dv01", "yield_elasticity")
 
 
 def price_batch(
@@ -99,113 +120,99 @@ def price_batch(
     demand: dict[str, DemandModel] | None = None,
 ) -> BatchResult:
     """Price ``(bond, quote)`` pairs. Never raises for a single bad bond: failures
-    become rejections. Raises ``ParityError`` if the engines disagree."""
+    become rejections. Raises ``ParityError`` if the two engines disagree."""
     demand = demand or {}
-    default_model = DemandModel(
-        config.default_reference_price, config.default_reference_quantity, config.default_elasticity
-    )
-    t0 = time.perf_counter()
+    default_model = DemandModel(config.default_reference_price, config.default_reference_quantity, config.default_elasticity)
     items = sorted(items, key=lambda bq: bq[0].bond_id)
-    planned, rejections = _plan_all(items, settlement, calendar)
+    if config.engine == "decimal":
+        return _price_batch_decimal(items, settlement, calendar, config, demand, default_model)
+
+    t0 = time.perf_counter()
+    workers = config.workers if len(items) >= config.parallel_min_bonds else 1
+    packed, kept, errors = plan_and_pack([b for b, _ in items], settlement, calendar, workers)
+    rejections = [Rejection("pricing", 0, items[i][0].bond_id, code, fld, msg) for i, code, fld, msg in errors]
     t_plan = time.perf_counter()
 
-    ytm: list[float] = []
-    metrics: dict[str, np.ndarray] = {}
-    if config.engine == "vectorized" and planned:
-        packed = vectorized.pack([p for _, _, p in planned])
-        y = np.empty(packed.size)
-        needs_solve = np.zeros(packed.size, dtype=bool)
-        targets = np.zeros(packed.size)
-        for i, (_, quote, plan) in enumerate(planned):
-            if quote.quote_type is QuoteType.YIELD:
-                y[i] = float(quote.value)
-            else:
-                needs_solve[i] = True
-                targets[i] = float(_target_dirty(quote, plan.accrued))
-        if needs_solve.any():
-            idx = np.flatnonzero(needs_solve)
-            sub = vectorized.pack([planned[i][2] for i in idx])
-            solved, ok = vectorized.solve_yields(sub, targets[idx], float(config.yield_min), float(config.yield_max))
-            y[idx] = solved
-            for j in idx[~ok]:
-                bond, quote, _ = planned[j]
-                exc = YieldOutOfRangeError(f"no yield in [{config.yield_min}, {config.yield_max}] reproduces {quote.quote_type.value} {quote.value}", field="value")
-                rejections.append(Rejection("pricing", 0, bond.bond_id, exc.code, exc.field, exc.message))
-        metrics = vectorized.risk_measures(packed, np.where(np.isfinite(y), y, 0.0))
-        ytm = [float(v) for v in y]
-    elif planned:
-        cols: dict[str, list[float]] = {k: [] for k in ("dirty_price", "macaulay_duration", "modified_duration", "convexity", "dv01", "yield_elasticity")}
-        for bond, quote, plan in planned:
-            try:
-                if quote.quote_type is QuoteType.YIELD:
-                    y_dec = quote.value
-                else:
-                    y_dec = pricing.solve_yield(plan, _target_dirty(quote, plan.accrued), config.yield_bounds, bond.coupon_rate)
-                res = pricing.price_from_yield(bond, settlement, y_dec, calendar)
-                ytm.append(float(y_dec))
-                for k, v in (("dirty_price", res.dirty_price), *((k, getattr(res.risk, k)) for k in cols if k != "dirty_price")):
-                    cols[k].append(float(v))
-            except BondPricerError as exc:
-                rejections.append(Rejection("pricing", 0, bond.bond_id, exc.code, exc.field, exc.message))
-                ytm.append(float("nan"))
-                for k in cols:
-                    cols[k].append(float("nan"))
-        metrics = {k: np.array(v) for k, v in cols.items()}
+    quotes = [items[i][1] for i in kept]
+    y = np.empty(packed.size)
+    targets = np.full(packed.size, np.nan)
+    for j, q in enumerate(quotes):
+        if q.quote_type is QuoteType.YIELD:
+            y[j] = float(q.value)
+        else:
+            # clean -> dirty in Decimal-exact accrued is not needed here: float accrued is
+            # exact to ~1e-15 per 100, far inside the 1e-9 parity tolerance
+            targets[j] = float(q.value) + (packed.accrued[j] if q.quote_type is QuoteType.CLEAN_PRICE else 0.0)
+    solve_idx = np.flatnonzero(np.isfinite(targets))
+    if solve_idx.size:
+        solved, ok = vectorized.solve_yields(vectorized.subset(packed, solve_idx), targets[solve_idx],
+                                             float(config.yield_min), float(config.yield_max))
+        y[solve_idx] = solved
+        for j in solve_idx[~ok]:
+            bond, q = items[kept[j]]
+            exc = YieldOutOfRangeError(f"no yield in [{config.yield_min}, {config.yield_max}] reproduces {q.quote_type.value} {q.value}", field="value")
+            rejections.append(Rejection("pricing", 0, bond.bond_id, exc.code, exc.field, exc.message))
+    finite = np.isfinite(y)
+    metrics = vectorized.risk_measures(packed, np.where(finite, y, 0.0))
     t_price = time.perf_counter()
 
-    rows: list[dict[str, Any]] = []
-    plans: dict[str, CashFlowPlan] = {}
-    for i, (bond, quote, plan) in enumerate(planned):
-        if not np.isfinite(ytm[i]):
-            continue
-        dirty = float(metrics["dirty_price"][i])
-        accrued = float(plan.accrued)
-        clean = dirty - accrued
-        mod_dur = float(metrics["modified_duration"][i])
-        conv = float(metrics["convexity"][i])
-        face = float(bond.face_value)
-        row = {
-            "bond_id": bond.bond_id,
-            "settlement_date": settlement.isoformat(),
-            "quote_type": quote.quote_type.value,
-            "quote_value": quote.value,
-            "yield_to_maturity": ytm[i],
-            "clean_price": clean,
-            "dirty_price": dirty,
-            "accrued_interest": accrued,
-            "macaulay_duration": float(metrics["macaulay_duration"][i]),
-            "modified_duration": mod_dur,
-            "convexity": conv,
-            "dv01": float(metrics["dv01"][i]),
-            "yield_elasticity_of_price": float(metrics["yield_elasticity"][i]),
-            "face_value": bond.face_value,
-            "dirty_value": dirty * face / 100.0,
-            "dv01_value": float(metrics["dv01"][i]) * face / 100.0,
-            "ex_coupon": plan.ex_coupon,
-            "cash_flow_count": len(plan.flows),
-        }
-        row.update(_demand_fields(demand.get(bond.bond_id, default_model), clean, mod_dur, conv))
-        rows.append(row)
-        plans[bond.bond_id] = plan
-
-    parity = _parity_check(rows, planned, settlement, calendar, config) if config.engine == "vectorized" else {}
+    counts = packed.counts
+    cols = {k: metrics[k].tolist() for k in _METRICS}
+    rows = []
+    for j in np.flatnonzero(finite).tolist():
+        bond, q = items[kept[j]]
+        m = {k: cols[k][j] for k in _METRICS}
+        rows.append(_row(bond, q, settlement, float(y[j]), m, float(packed.accrued[j]), bool(packed.ex_coupon[j]),
+                         int(counts[j]), demand.get(bond.bond_id, default_model)))
+    by_id = {b.bond_id: (b, q) for b, q in items}
+    plans = ({r["bond_id"]: build_plan(by_id[r["bond_id"]][0], settlement, calendar) for r in rows}
+             if len(rows) <= config.write_cashflows_max_bonds else {})
+    parity = _parity_check(rows, by_id, settlement, calendar, config)
     t_end = time.perf_counter()
-    timings = {"plan_s": t_plan - t0, "price_s": t_price - t_plan, "assemble_and_parity_s": t_end - t_price, "total_s": t_end - t0}
+    timings = {"plan_s": t_plan - t0, "price_s": t_price - t_plan, "assemble_and_parity_s": t_end - t_price,
+               "total_s": t_end - t0, "plan_workers": workers}
     return BatchResult(rows, rejections, plans, parity, timings)
 
 
-def _parity_check(rows, planned, settlement, calendar, config: EngineConfig) -> dict[str, Any]:
+def _price_batch_decimal(items, settlement, calendar, config, demand, default_model) -> BatchResult:
+    """Reference path: every bond through the 34-digit Decimal engine."""
+    t0 = time.perf_counter()
+    rows, rejections, plans = [], [], {}
+    for bond, quote in items:
+        try:
+            plan = build_plan(bond, settlement, calendar)
+            y = quote.value if quote.quote_type is QuoteType.YIELD else pricing.solve_yield(
+                plan, _target_dirty(quote, plan.accrued), config.yield_bounds, bond.coupon_rate)
+            res = pricing.price_from_yield(bond, settlement, y, calendar)
+        except BondPricerError as exc:
+            rejections.append(Rejection("pricing", 0, bond.bond_id, exc.code, exc.field, exc.message))
+            continue
+        m = {"dirty_price": float(res.dirty_price), **{k: float(getattr(res.risk, k)) for k in _METRICS[1:]}}
+        # clean computed in Decimal then rounded once, rather than float(dirty) - float(accrued)
+        row = _row(bond, quote, settlement, float(y), m, float(plan.accrued), plan.ex_coupon, len(plan.flows),
+                   demand.get(bond.bond_id, default_model))
+        row["clean_price"] = float(res.clean_price)
+        rows.append(row)
+        if len(plans) < config.write_cashflows_max_bonds:
+            plans[bond.bond_id] = plan
+    if len(rows) > config.write_cashflows_max_bonds:
+        plans = {}
+    t1 = time.perf_counter()
+    return BatchResult(rows, rejections, plans, {}, {"plan_s": 0.0, "price_s": t1 - t0, "assemble_and_parity_s": 0.0, "total_s": t1 - t0})
+
+
+def _parity_check(rows, by_id, settlement, calendar, config: EngineConfig) -> dict[str, Any]:
     """Re-price an evenly spaced sample with the Decimal engine and compare."""
     n = len(rows)
     k = min(config.parity_check_sample, n)
     if k == 0:
         return {"checked": 0}
-    by_id = {b.bond_id: (b, q, p) for b, q, p in planned}
     positions = sorted({round(i * (n - 1) / max(k - 1, 1)) for i in range(k)})
     max_dp = max_dy = 0.0
     for pos in positions:
         row = rows[pos]
-        bond, quote, plan = by_id[row["bond_id"]]
+        bond, quote = by_id[row["bond_id"]]
+        plan = build_plan(bond, settlement, calendar)
         ref_y = quote.value if quote.quote_type is QuoteType.YIELD else pricing.solve_yield(
             plan, _target_dirty(quote, plan.accrued), config.yield_bounds, bond.coupon_rate
         )
@@ -285,12 +292,17 @@ def _write_results(out: Path, rows: list[dict[str, Any]]) -> None:
     (out / "results.json").write_text(json.dumps(payload, indent=2) + "\n")
 
 
+def _safe_cell(text: str) -> str:
+    """Neutralise spreadsheet formula injection in echoed, untrusted strings."""
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
 def _write_rejections(path: Path, rejections: list[Rejection]) -> None:
     with path.open("w", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(["source", "row", "bond_id", "code", "field", "message"])
         for r in rejections:
-            w.writerow([r.source, r.row, r.bond_id, r.code, r.field or "", r.message])
+            w.writerow([r.source, r.row, _safe_cell(r.bond_id), r.code, r.field or "", _safe_cell(r.message)])
 
 
 def _write_cashflows(path: Path, plans: dict[str, CashFlowPlan], bonds: dict[str, FixedRateBond]) -> None:
