@@ -1,0 +1,31 @@
+# Engine configuration. Every value here is an explicit, documented assumption
+# (see docs/ASSUMPTIONS.md). Unknown keys are rejected.
+
+[valuation]
+settlement_days = 1          # T+1 business days after the valuation date
+max_quote_age_hours = 24     # quotes older than this are rejected as STALE
+weekend = [5, 6]             # Saturday, Sunday (Monday = 0)
+
+[solver]
+yield_min = -0.5             # -50%: supports negative-yield sovereigns
+yield_max = 5.0              # 500%: distressed credit; beyond this we refuse
+
+[validation]
+max_price_pct = 1000         # price quotes above 1000% of par are rejected
+
+[engine]
+engine = "vectorized"        # "vectorized" (float64 batch) or "decimal" (reference)
+parity_check_sample = 200    # bonds re-priced by the Decimal engine on every run
+parity_tolerance_price = 1e-9
+parity_tolerance_yield = 1e-10
+
+[demand]
+# Synthetic iso-elastic demand model Q = Q_ref * (P / P_ref) ** elasticity.
+# These defaults are illustrative, NOT market estimates; per-bond values can be
+# supplied in sample_data/demand.csv.
+default_elasticity = -1.5
+default_reference_price = 100.0
+default_reference_quantity = 1.0
+
+[output]
+write_cashflows_max_bonds = 1000

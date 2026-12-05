@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bondpricer"
+version = "1.0.0"
+description = "Deterministic, high-precision fixed-rate bond pricing engine (Yubi Engineering Campus Challenge, Problem 1)"
+requires-python = ">=3.12,<3.14"
+dependencies = ["numpy==2.3.5"]
+
+[project.scripts]
+bondpricer = "bondpricer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: stress tests (deselect with -m 'not slow')",
+    "quantlib: cross-checks against the independent QuantLib library",
+]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
