@@ -2,7 +2,7 @@
 **Candidate Name:** Kanishk Kumar\
 **Institution & Roll Identifier:** Vellore Institute of Technology (VIT), Vellore | 23BAI0150\
 **GitHub Repository Link:** https://github.com/kanishk6524/yubi-challenge-bond-pricer\
-**Target Commit Hash:** [FROZEN COMMIT SHA]
+**Target Commit Hash:** 471e9bf8aa10614d4ab861efa13847afbd6035e9
 
 ## 1. Problem Definition
 
